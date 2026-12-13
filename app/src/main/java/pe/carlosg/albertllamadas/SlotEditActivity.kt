@@ -45,7 +45,7 @@ class SlotEditActivity : Activity() {
     private lateinit var estadoVoz: TextView
     private val colores = mutableListOf<View>()
 
-    private var color = 0
+    private var colorElegido = 0
     private var fotoNueva: Bitmap? = null
     private var quitarFoto = false
     private var grabadora: MediaRecorder? = null
@@ -55,7 +55,7 @@ class SlotEditActivity : Activity() {
         super.onCreate(savedInstanceState)
         i = intent.getIntExtra(EXTRA_SLOT, 0).coerceIn(0, Store.MAX - 1)
         val s = Store.slot(this, i)
-        color = s.color
+        colorElegido = s.color
         voz = Voz(this)
 
         cuerpo = LinearLayout(this).apply {
@@ -113,7 +113,7 @@ class SlotEditActivity : Activity() {
         for (c in Store.PALETA) {
             val v = View(this)
             v.setOnClickListener {
-                color = c
+                colorElegido = c
                 pintarColores()
                 refrescarVista()
             }
@@ -198,7 +198,7 @@ class SlotEditActivity : Activity() {
             v.background = GradientDrawable().apply {
                 cornerRadius = dp(8).toFloat()
                 setColor(c)
-                if (c == color) setStroke(dp(5), 0xFF212121.toInt())
+                if (c == colorElegido) setStroke(dp(5), 0xFF212121.toInt())
             }
         }
     }
@@ -206,7 +206,7 @@ class SlotEditActivity : Activity() {
     private fun refrescarVista() {
         vista.background = GradientDrawable().apply {
             cornerRadius = dp(20).toFloat()
-            setColor(color)
+            setColor(colorElegido)
         }
         val bmp = fotoNueva ?: if (quitarFoto) null else Imagenes.leer(Store.fotoFile(this, i), 500)
         if (bmp != null) {
@@ -359,7 +359,7 @@ class SlotEditActivity : Activity() {
         val num = numero.text.toString().trim()
         if (num.isBlank()) { aviso("Falta el número de teléfono."); return }
         if (nom.isBlank()) { aviso("Falta el nombre."); return }
-        Store.guardarSlot(this, i, nom, num, color, emergencia.isChecked)
+        Store.guardarSlot(this, i, nom, num, colorElegido, emergencia.isChecked)
         val f = Store.fotoFile(this, i)
         val nueva = fotoNueva
         if (nueva != null) Imagenes.guardar(nueva, f) else if (quitarFoto) f.delete()
