@@ -16,6 +16,8 @@ class MainActivity : Activity() {
 
     private lateinit var grilla: LinearLayout
     private lateinit var engranaje: ImageView
+    private lateinit var barraGrupos: LinearLayout
+    private var grupo = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,7 +31,17 @@ class MainActivity : Activity() {
             setPadding(dp(6), dp(6), dp(6), dp(6))
             setOnClickListener { abrirAjustes() }
         }
-        raiz.addView(engranaje, LinearLayout.LayoutParams(dp(44), dp(44)).apply { gravity = Gravity.START })
+        val barra = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        barra.addView(engranaje, LinearLayout.LayoutParams(dp(44), dp(44)))
+        barraGrupos = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+        }
+        barra.addView(barraGrupos, LinearLayout.LayoutParams(0, dp(44), 1f))
+        raiz.addView(barra, LinearLayout.LayoutParams(-1, -2))
         grilla = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         raiz.addView(grilla, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(raiz)
@@ -44,14 +56,41 @@ class MainActivity : Activity() {
 
     private fun abrirAjustes() = startActivity(Intent(this, SettingsActivity::class.java))
 
+    /** Botones de colores para cambiar de grupo (solo si hay más de un grupo con contactos). */
+    private fun dibujarGrupos() {
+        barraGrupos.removeAllViews()
+        val conContactos = (0 until Store.GRUPOS).filter { it == 0 || Store.grupoTieneContactos(this, it) }
+        if (grupo !in conContactos) grupo = 0
+        if (conContactos.size < 2) return
+        for (g in conContactos) {
+            val b = android.widget.TextView(this).apply {
+                text = "${g + 1}"
+                textSize = 20f
+                gravity = Gravity.CENTER
+                setTextColor(if (g == grupo) 0xFFFFFFFF.toInt() else 0xFF2E7D32.toInt())
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    if (g == grupo) setColor(0xFF2E7D32.toInt()) else setColor(0xFFE8F5E9.toInt())
+                }
+                setOnClickListener {
+                    grupo = g
+                    vibrarCorto(this@MainActivity)
+                    dibujar()
+                }
+            }
+            barraGrupos.addView(b, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(8) })
+        }
+    }
+
     private fun dibujar() {
+        dibujarGrupos()
         grilla.removeAllViews()
         val n = Store.cuadros(this)
         val resaltar = Store.bool(this, Store.K_EMERGENCIA)
         for (fila in 0 until n / 2) {
             val f = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (col in 0 until 2) {
-                val i = fila * 2 + col
+                val i = Store.slotGlobal(grupo, fila * 2 + col)
                 f.addView(celda(i, resaltar), LinearLayout.LayoutParams(0, -1, 1f).apply {
                     setMargins(dp(6), dp(6), dp(6), dp(6))
                 })

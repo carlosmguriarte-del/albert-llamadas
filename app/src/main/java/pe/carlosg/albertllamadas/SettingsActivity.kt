@@ -29,6 +29,8 @@ class SettingsActivity : Activity() {
 
     private lateinit var cuerpo: LinearLayout
     private lateinit var listaContactos: LinearLayout
+    private lateinit var listaWidgets: LinearLayout
+    private var grupoVisto = 0
     private lateinit var estadoPermisos: TextView
     private lateinit var estadoUpd: TextView
     private var voz: Voz? = null
@@ -72,8 +74,28 @@ class SettingsActivity : Activity() {
 
         // --- Contactos
         seccion("Contactos (toca uno para editarlo)")
+        texto("Cada widget muestra un grupo. Elige el grupo que quieres editar:")
+        val selector = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+        val botonesGrupo = (0 until Store.GRUPOS).map { g ->
+            RadioButton(this).apply {
+                text = "${g + 1}"; textSize = 18f; id = View.generateViewId()
+                selector.addView(this)
+            }
+        }
+        selector.check(botonesGrupo[0].id)
+        selector.setOnCheckedChangeListener { _, id ->
+            grupoVisto = botonesGrupo.indexOfFirst { it.id == id }.coerceAtLeast(0)
+            dibujarContactos()
+        }
+        cuerpo.addView(selector)
         listaContactos = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         cuerpo.addView(listaContactos)
+
+        // --- Widgets
+        seccion("Widgets en la pantalla de inicio")
+        texto("Al agregar otro widget, toma el siguiente grupo libre. Aquí puedes cambiarlo.")
+        listaWidgets = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        cuerpo.addView(listaWidgets)
 
         // --- Voz
         seccion("Voz")
@@ -126,6 +148,7 @@ class SettingsActivity : Activity() {
     override fun onResume() {
         super.onResume()
         dibujarContactos()
+        dibujarWidgets()
         mostrarPermisos()
     }
 
@@ -204,7 +227,8 @@ class SettingsActivity : Activity() {
 
     private fun dibujarContactos() {
         listaContactos.removeAllViews()
-        for (i in 0 until Store.cuadros(this)) {
+        for (k in 0 until Store.cuadros(this)) {
+            val i = Store.slotGlobal(grupoVisto, k)
             val s = Store.slot(this, i)
             val fila = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -236,17 +260,50 @@ class SettingsActivity : Activity() {
             val nombre = TextView(this).apply {
                 textSize = 18f
                 setPadding(dp(14), 0, 0, 0)
-                text = if (s.vacio) "Cuadro ${i + 1}: vacío (toca para agregar)"
+                text = if (s.vacio) "Cuadro ${k + 1}: vacío (toca para agregar)"
                 else {
                     val extras = mutableListOf<String>()
                     if (s.emergencia) extras.add("emergencia")
                     if (Store.vozFile(this@SettingsActivity, i).exists()) extras.add("voz grabada")
-                    "Cuadro ${i + 1}: ${s.nombre}\n${s.numero}" +
+                    "Cuadro ${k + 1}: ${s.nombre}\n${s.numero}" +
                         if (extras.isEmpty()) "" else "  (" + extras.joinToString(", ") + ")"
                 }
             }
             fila.addView(nombre, LinearLayout.LayoutParams(0, -2, 1f))
             listaContactos.addView(fila)
+        }
+    }
+
+    private fun dibujarWidgets() {
+        listaWidgets.removeAllViews()
+        val ids = CallsWidget.idsWidgets(this).sorted()
+        if (ids.isEmpty()) {
+            listaWidgets.addView(TextView(this).apply {
+                text = "Todavía no hay widgets en la pantalla de inicio."
+                textSize = 16f
+            })
+            return
+        }
+        CallsWidget.actualizarTodos(this) // asegura que cada widget tenga grupo
+        ids.forEachIndexed { n, id ->
+            val g = Store.grupoWidget(this, id, ids.toIntArray())
+            val fila = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            fila.addView(TextView(this).apply {
+                text = "Widget ${n + 1}: muestra el grupo ${g + 1}"
+                textSize = 17f
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            fila.addView(Button(this).apply {
+                text = "Cambiar grupo"; isAllCaps = false
+                setOnClickListener {
+                    Store.setGrupoWidget(this@SettingsActivity, id, (g + 1) % Store.GRUPOS)
+                    cambio()
+                    dibujarWidgets()
+                }
+            })
+            listaWidgets.addView(fila)
         }
     }
 

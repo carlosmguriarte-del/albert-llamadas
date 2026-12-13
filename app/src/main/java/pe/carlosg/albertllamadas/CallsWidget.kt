@@ -17,7 +17,11 @@ import android.widget.RemoteViews
 class CallsWidget : AppWidgetProvider() {
 
     override fun onUpdate(c: Context, mgr: AppWidgetManager, ids: IntArray) {
-        actualizar(c, mgr, ids)
+        actualizarTodos(c)
+    }
+
+    override fun onDeleted(c: Context, ids: IntArray) {
+        for (id in ids) Store.olvidarWidget(c, id)
     }
 
     companion object {
@@ -28,33 +32,36 @@ class CallsWidget : AppWidgetProvider() {
         fun actualizarTodos(c: Context) {
             try {
                 val mgr = AppWidgetManager.getInstance(c)
-                val ids = mgr.getAppWidgetIds(ComponentName(c, CallsWidget::class.java))
-                if (ids.isNotEmpty()) actualizar(c, mgr, ids)
+                val ids = idsWidgets(c)
+                for (id in ids.sorted()) {
+                    val g = Store.grupoWidget(c, id, ids)
+                    mgr.updateAppWidget(id, construir(c, g))
+                }
             } catch (_: Exception) {
             }
         }
 
-        fun actualizar(c: Context, mgr: AppWidgetManager, ids: IntArray) {
-            val rv = construir(c)
-            for (id in ids) mgr.updateAppWidget(id, rv)
-        }
+        fun idsWidgets(c: Context): IntArray =
+            AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c, CallsWidget::class.java))
 
-        private fun construir(c: Context): RemoteViews {
+        private fun construir(c: Context, grupo: Int): RemoteViews {
             val rv = RemoteViews(c.packageName, R.layout.widget_grid)
             val n = Store.cuadros(c)
             rv.setViewVisibility(R.id.row3, if (n == 6) View.VISIBLE else View.GONE)
             val resaltarEmergencia = Store.bool(c, Store.K_EMERGENCIA)
 
-            for (i in 0 until Store.MAX) {
+            for (k in 0 until Store.MAX) {
+                val i = Store.slotGlobal(grupo, k)
                 val s = Store.slot(c, i)
-                val img = IMGS[i]
-                val celda = CELDAS[i]
+                val img = IMGS[k]
+                val celda = CELDAS[k]
                 if (s.vacio) {
                     rv.setImageViewResource(img, R.drawable.ic_add)
                     rv.setInt(img, "setBackgroundColor", 0xFFEEEEEE.toInt())
                     rv.setInt(celda, "setBackgroundResource", R.drawable.cell_normal)
-                    rv.setViewVisibility(BADGES[i], View.GONE)
-                    val abrir = Intent(c, MainActivity::class.java)
+                    rv.setViewVisibility(BADGES[k], View.GONE)
+                    val abrir = Intent(c, SlotEditActivity::class.java)
+                        .putExtra(SlotEditActivity.EXTRA_SLOT, i)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     rv.setOnClickPendingIntent(
                         celda,
@@ -73,7 +80,7 @@ class CallsWidget : AppWidgetProvider() {
                     celda, "setBackgroundResource",
                     if (resaltarEmergencia && s.emergencia) R.drawable.cell_emergencia else R.drawable.cell_normal
                 )
-                rv.setViewVisibility(BADGES[i], if (Llamadas.tienePerdida(c, s)) View.VISIBLE else View.GONE)
+                rv.setViewVisibility(BADGES[k], if (Llamadas.tienePerdida(c, s)) View.VISIBLE else View.GONE)
                 val confirmar = Intent(c, ConfirmActivity::class.java)
                     .putExtra(ConfirmActivity.EXTRA_SLOT, i)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)

@@ -53,7 +53,7 @@ class SlotEditActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        i = intent.getIntExtra(EXTRA_SLOT, 0).coerceIn(0, Store.MAX - 1)
+        i = intent.getIntExtra(EXTRA_SLOT, 0).coerceIn(0, Store.TOTAL - 1)
         val s = Store.slot(this, i)
         colorElegido = s.color
         voz = Voz(this)
@@ -67,7 +67,7 @@ class SlotEditActivity : Activity() {
         setContentView(scroll)
 
         TextView(this).apply {
-            text = "Cuadro ${i + 1}"
+            text = "Grupo ${i / Store.MAX + 1} · Cuadro ${i % Store.MAX + 1}"
             textSize = 24f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(0xFF1B5E20.toInt())
@@ -370,7 +370,7 @@ class SlotEditActivity : Activity() {
 
     private fun confirmarVaciar() {
         AlertDialog.Builder(this)
-            .setMessage("¿Vaciar el cuadro ${i + 1}? Se borran el contacto, la foto y la voz grabada.")
+            .setMessage("¿Vaciar el cuadro ${i % Store.MAX + 1} del grupo ${i / Store.MAX + 1}? Se borran el contacto, la foto y la voz grabada.")
             .setPositiveButton("Vaciar") { _, _ ->
                 detenerGrabacion()
                 Store.vaciarSlot(this, i)

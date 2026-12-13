@@ -29,7 +29,7 @@ class ConfirmActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val i = intent.getIntExtra(EXTRA_SLOT, -1)
-        if (i !in 0 until Store.MAX) { finish(); return }
+        if (i !in 0 until Store.TOTAL) { finish(); return }
         slot = Store.slot(this, i)
         if (slot.vacio) { finish(); return }
 

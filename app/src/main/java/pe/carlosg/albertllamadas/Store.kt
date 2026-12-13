@@ -6,7 +6,9 @@ import java.io.File
 
 /** Datos y ajustes guardados en el teléfono. */
 object Store {
-    const val MAX = 6
+    const val MAX = 6          // cuadros por grupo (por widget)
+    const val GRUPOS = 5       // grupos posibles (5 x 6 = 30 contactos)
+    const val TOTAL = MAX * GRUPOS
 
     const val K_CUADROS = "cuadros"
     const val K_FRASE = "frase"
@@ -115,6 +117,28 @@ object Store {
         fotoFile(c, i).delete()
         vozFile(c, i).delete()
     }
+
+    // ---------- grupos: cada widget muestra un grupo de 6 cuadros
+
+    fun slotGlobal(grupo: Int, k: Int) = grupo * MAX + k
+
+    /** Grupo del widget; si es nuevo, le da el primer grupo libre. */
+    fun grupoWidget(c: Context, id: Int, todos: IntArray): Int {
+        val p = prefs(c)
+        val g = p.getInt("w_$id", -1)
+        if (g in 0 until GRUPOS) return g
+        val usados = todos.filter { it != id }.map { p.getInt("w_$it", -1) }.filter { it >= 0 }
+        val libre = (0 until GRUPOS).firstOrNull { it !in usados } ?: 0
+        p.edit().putInt("w_$id", libre).apply()
+        return libre
+    }
+
+    fun setGrupoWidget(c: Context, id: Int, g: Int) = prefs(c).edit().putInt("w_$id", g).apply()
+
+    fun olvidarWidget(c: Context, id: Int) = prefs(c).edit().remove("w_$id").apply()
+
+    fun grupoTieneContactos(c: Context, g: Int): Boolean =
+        (0 until MAX).any { !slot(c, slotGlobal(g, it)).vacio }
 
     fun marcarVisto(c: Context, i: Int) =
         prefs(c).edit().putLong("s${i}_visto", System.currentTimeMillis()).apply()
